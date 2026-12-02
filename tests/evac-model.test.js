@@ -85,6 +85,22 @@ test('clearing blocked exits increases route redundancy', () => {
   assert.ok(actioned.after.redundancyPercent > before.redundancyPercent);
 });
 
+test('assigned helper travel is measured between room centers', () => {
+  const plan = ranch();
+  const occupants = [
+    { id: 'helper', label: 'Helper', room: 'living', mobility: 'independent', sensory: 'none', asleep: false, helper: '' },
+    { id: 'dependent', label: 'Dependent', room: 'bedroomA', mobility: 'independent', sensory: 'none', asleep: false, helper: 'helper' },
+  ];
+  const scenario = defaultEvacScenario();
+  const evaluation = evaluateEvacuation(plan, occupants, scenario);
+  const dependent = evaluation.occupants.find(result => result.occupantId === 'dependent');
+  const livingCenter = { x: 24 + 15 / 2, y: 13 + 14 / 2 };
+  const bedroomCenter = { x: 9 + 12 / 2, y: 8 + 10 / 2 };
+  const pathFt = Math.hypot(livingCenter.x - bedroomCenter.x, livingCenter.y - bedroomCenter.y) * 1.28 + 4;
+  const expectedDelayS = (pathFt * 0.3048) / 1.2;
+  assert.ok(Math.abs(dependent.assistanceDelayS - expectedDelayS) < 0.11, `expected ${expectedDelayS}, got ${dependent.assistanceDelayS}`);
+});
+
 test('evacuation output reports limiting occupant and bounded score', () => {
   const plan = ranch();
   const result = evaluateEvacuation(plan, plan.occupants, normalizeScenario(plan, defaultEvacScenario()));

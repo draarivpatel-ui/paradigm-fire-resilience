@@ -103,7 +103,7 @@ function responseDelay(occupant) {
 function roomCenter(plan, roomId) {
   const room = plan.rooms.find(item => item.id === roomId);
   if (!room) throw new Error(`unknown room: ${roomId}`);
-  return { x: room.x, y: room.y };
+  return { x: room.x + room.w / 2, y: room.y + room.d / 2 };
 }
 
 function interRoomTravelS(plan, fromRoom, toRoom, speedMps) {
