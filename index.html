@@ -1,0 +1,249 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="description" content="EmberReady is a synthetic home fire and wildfire readiness workbench with defensible-space scoring, accessible evacuation modeling and a printable checklist.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
+<title>EmberReady</title>
+<link rel="icon" href="./favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="./styles.css">
+<script type="module" src="./src/ui.js"></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to workbench</a>
+<header class="app-head">
+  <h1>EmberReady</h1>
+  <div class="head-actions" aria-label="Document actions">
+    <span class="synthetic-badge">Synthetic data only</span>
+    <button type="button" class="btn ghost" id="export-json">Export JSON</button>
+    <button type="button" class="btn primary" id="print-checklist-top">Print checklist</button>
+  </div>
+</header>
+<main id="main">
+  <p class="scope-note">A planning and education prototype. It is not an emergency prediction, engineering certification or code compliance determination. In an emergency, follow local officials and call emergency services.</p>
+
+  <div class="tabs" role="tablist" aria-label="EmberReady workbench">
+    <button type="button" role="tab" id="tab-yard" aria-controls="panel-yard" aria-selected="true" data-tab="yard">Defensible space</button>
+    <button type="button" role="tab" id="tab-evac" aria-controls="panel-evac" aria-selected="false" data-tab="evac" tabindex="-1">Evacuation planner</button>
+    <button type="button" role="tab" id="tab-impact" aria-controls="panel-impact" aria-selected="false" data-tab="impact" tabindex="-1">Impact model</button>
+    <button type="button" role="tab" id="tab-checklist" aria-controls="panel-checklist" aria-selected="false" data-tab="checklist" tabindex="-1">Checklist</button>
+  </div>
+
+  <section id="panel-yard" class="tab-panel" role="tabpanel" aria-labelledby="tab-yard">
+    <div class="workspace yard-workspace">
+      <section class="canvas-panel" aria-labelledby="yard-map-title">
+        <div class="panel-head">
+          <h2 id="yard-map-title">Home ignition zone map</h2>
+          <div class="toolbar-row">
+            <label for="yard-preset">Preset</label>
+            <select id="yard-preset"></select>
+            <button type="button" class="btn subtle" id="reset-yard">Reset preset</button>
+          </div>
+        </div>
+        <p id="yard-canvas-help" class="canvas-help">Select a hazard with the pointer or the inspector. Dragging is optional; every coordinate can be edited with keyboard-accessible controls.</p>
+        <div class="canvas-frame"><canvas id="yard-canvas" aria-describedby="yard-canvas-help"></canvas></div>
+        <div class="legend" aria-label="Map legend">
+          <span><i class="swatch zone0"></i>Zone 0</span>
+          <span><i class="swatch zone1"></i>Zone 1</span>
+          <span><i class="swatch zone2"></i>Zone 2</span>
+          <span><i class="swatch fuel"></i>Fuel object</span>
+          <span><i class="swatch wind"></i>Wind direction</span>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-labelledby="hazard-inspector-title">
+        <h2 id="hazard-inspector-title">Hazard inspector</h2>
+        <p id="selected-hazard-summary" class="selection-summary">No hazard selected.</p>
+        <form id="hazard-form" class="stacked-form">
+          <label for="hazard-type">Hazard type</label>
+          <select id="hazard-type" name="hazard-type"></select>
+          <div class="field-grid">
+            <label for="hazard-x">X position (ft)
+              <input id="hazard-x" name="x" type="number" min="0" step="0.5">
+            </label>
+            <label for="hazard-y">Y position (ft)
+              <input id="hazard-y" name="y" type="number" min="0" step="0.5">
+            </label>
+            <label for="hazard-rotation">Rotation (deg)
+              <input id="hazard-rotation" name="rotation" type="number" min="-180" max="180" step="1">
+            </label>
+            <label for="hazard-moisture">Moisture override (%)
+              <input id="hazard-moisture" name="moisture" type="number" min="1" max="100" step="1" placeholder="parcel">
+            </label>
+          </div>
+          <div class="nudge-grid" aria-label="Nudge selected hazard">
+            <button type="button" data-nudge="0,-2">North 2 ft</button>
+            <button type="button" data-nudge="-2,0">West 2 ft</button>
+            <button type="button" data-nudge="2,0">East 2 ft</button>
+            <button type="button" data-nudge="0,2">South 2 ft</button>
+          </div>
+          <button type="button" class="btn danger" id="remove-hazard">Remove selected hazard</button>
+        </form>
+
+        <div class="add-panel">
+          <h3>Add a synthetic fuel object</h3>
+          <label for="new-hazard-type">Type</label>
+          <select id="new-hazard-type"></select>
+          <button type="button" class="btn" id="add-hazard">Add near center of parcel</button>
+        </div>
+
+        <fieldset class="scenario-box">
+          <legend>Fire weather and fuel scenario</legend>
+          <label for="wind-speed">Wind speed <output id="wind-speed-out" for="wind-speed"></output></label>
+          <input id="wind-speed" type="range" min="0" max="40" step="1">
+          <label for="wind-direction">Wind blowing toward (degrees)</label>
+          <input id="wind-direction" type="number" min="0" max="359" step="1">
+          <label for="slope-percent">Slope toward home (%) <output id="slope-out" for="slope-percent"></output></label>
+          <input id="slope-percent" type="range" min="0" max="30" step="1">
+          <label for="fuel-moisture">Fine fuel moisture (%) <output id="moisture-out" for="fuel-moisture"></output></label>
+          <input id="fuel-moisture" type="range" min="5" max="90" step="1">
+        </fieldset>
+      </aside>
+    </div>
+
+    <div class="analysis-grid">
+      <section class="analysis-panel" aria-labelledby="risk-score-title">
+        <h2 id="risk-score-title">Ignition exposure score</h2>
+        <div id="risk-summary" class="risk-summary"></div>
+        <div class="meter" aria-hidden="true"><span id="risk-meter"></span></div>
+        <p id="risk-band" class="risk-band"></p>
+        <details>
+          <summary>Model equations and safety boundary</summary>
+          <div id="model-equations"></div>
+        </details>
+      </section>
+      <section class="analysis-panel" aria-labelledby="zone-score-title">
+        <h2 id="zone-score-title">Clearance by defensible-space zone</h2>
+        <table id="zone-table">
+          <thead><tr><th scope="col">Zone</th><th scope="col">Distance</th><th scope="col">Score</th><th scope="col">Main fuel driver</th></tr></thead>
+          <tbody></tbody>
+        </table>
+      </section>
+      <section class="analysis-panel" aria-labelledby="mitigation-title">
+        <h2 id="mitigation-title">Ranked mitigation actions</h2>
+        <div id="yard-actions"></div>
+      </section>
+    </div>
+  </section>
+
+  <section id="panel-evac" class="tab-panel" role="tabpanel" aria-labelledby="tab-evac" hidden>
+    <div class="workspace evac-workspace">
+      <section class="canvas-panel" aria-labelledby="floorplan-title">
+        <div class="panel-head">
+          <h2 id="floorplan-title">Accessible evacuation plan</h2>
+          <div class="toolbar-row">
+            <label for="floorplan-preset">Floor plan</label>
+            <select id="floorplan-preset"></select>
+            <button type="button" class="btn subtle" id="reset-evac">Reset plan</button>
+          </div>
+        </div>
+        <p class="canvas-help" id="floorplan-help">Routes shown in blue are the best available modeled paths. Red exits are blocked. Select an occupant row to emphasize that route.</p>
+        <div class="canvas-frame"><canvas id="floorplan-canvas" aria-describedby="floorplan-help"></canvas></div>
+        <div class="legend" aria-label="Floor plan legend">
+          <span><i class="swatch route"></i>Best route</span>
+          <span><i class="swatch exit"></i>Usable exit</span>
+          <span><i class="swatch blocked"></i>Blocked exit</span>
+          <span><i class="swatch occupant"></i>Occupant</span>
+        </div>
+      </section>
+
+      <aside class="inspector" aria-labelledby="evac-controls-title">
+        <h2 id="evac-controls-title">Scenario controls</h2>
+        <div class="stacked-form">
+          <label for="fire-growth">Fire growth curve</label>
+          <select id="fire-growth"></select>
+          <label for="fire-origin">Fire origin room</label>
+          <select id="fire-origin"></select>
+          <label for="smoke-level">Smoke obstruction</label>
+          <select id="smoke-level"></select>
+          <label for="alarm-coverage">Smoke alarm coverage</label>
+          <select id="alarm-coverage"></select>
+          <label class="check"><input type="checkbox" id="interconnected"> Interconnected alarms</label>
+          <label class="check"><input type="checkbox" id="visual-alerts"> Visual or vibrating alert devices</label>
+          <label class="check"><input type="checkbox" id="sprinklers"> Residential sprinklers present</label>
+          <label class="check"><input type="checkbox" id="practiced"> Household has practiced this plan</label>
+        </div>
+        <div class="add-panel">
+          <h3>Add household member</h3>
+          <div class="field-grid compact">
+            <label for="new-occ-label">Label
+              <input id="new-occ-label" type="text" maxlength="24" value="Guest">
+            </label>
+            <label for="new-occ-mobility">Mobility
+              <select id="new-occ-mobility"></select>
+            </label>
+          </div>
+          <button type="button" class="btn" id="add-occupant">Add member</button>
+        </div>
+      </aside>
+    </div>
+
+    <div class="evac-grid">
+      <section class="analysis-panel wide" aria-labelledby="household-table-title">
+        <h2 id="household-table-title">Household members and assistance</h2>
+        <div class="table-scroll"><table id="occupant-table">
+          <thead><tr><th scope="col">Select</th><th scope="col">Label</th><th scope="col">Room</th><th scope="col">Mobility</th><th scope="col">Sensory need</th><th scope="col">Asleep</th><th scope="col">Helper</th><th scope="col">Remove</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </section>
+      <section class="analysis-panel" aria-labelledby="exit-table-title">
+        <h2 id="exit-table-title">Exit constraints</h2>
+        <div class="table-scroll"><table id="exit-table">
+          <thead><tr><th scope="col">Exit</th><th scope="col">Width (in)</th><th scope="col">Blocked</th><th scope="col">Stairs</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+      </section>
+      <section class="analysis-panel" aria-labelledby="evac-results-title">
+        <h2 id="evac-results-title">Evacuation time estimate</h2>
+        <div id="evac-summary"></div>
+        <div id="evac-timeline" class="timeline"></div>
+        <div id="evac-occupant-details" class="detail-list"></div>
+      </section>
+    </div>
+  </section>
+
+  <section id="panel-impact" class="tab-panel" role="tabpanel" aria-labelledby="tab-impact" hidden>
+    <div class="impact-layout">
+      <section class="analysis-panel" aria-labelledby="bundle-title">
+        <h2 id="bundle-title">Mitigation bundle</h2>
+        <p>Choose counterfactual actions to compare before and after conditions. Costs and minutes are rough planning estimates for one fictional household.</p>
+        <div class="bundle-columns">
+          <fieldset><legend>Home ignition actions</legend><div id="impact-yard-actions"></div></fieldset>
+          <fieldset><legend>Evacuation actions</legend><div id="impact-evac-actions"></div></fieldset>
+        </div>
+        <label for="household-count" class="household-count">Households completing the bundle
+          <input id="household-count" type="number" min="1" max="10000" step="1" value="25">
+        </label>
+      </section>
+      <section class="analysis-panel wide" aria-labelledby="impact-results-title">
+        <h2 id="impact-results-title">Quantitative impact comparison</h2>
+        <div class="table-scroll"><table id="impact-table">
+          <thead><tr><th scope="col">Measure</th><th scope="col">Before</th><th scope="col">After</th><th scope="col">Modeled change</th></tr></thead>
+          <tbody></tbody>
+        </table></div>
+        <div id="impact-interpretation" class="interpretation"></div>
+      </section>
+      <section class="analysis-panel" aria-labelledby="sensitivity-title">
+        <h2 id="sensitivity-title">Sensitivity checks</h2>
+        <div id="sensitivity-charts"></div>
+      </section>
+      <section class="analysis-panel" aria-labelledby="assumption-title">
+        <h2 id="assumption-title">Assumption register</h2>
+        <div id="assumption-list" class="assumption-list"></div>
+      </section>
+    </div>
+  </section>
+
+  <section id="panel-checklist" class="tab-panel" role="tabpanel" aria-labelledby="tab-checklist" hidden>
+    <div class="checklist-toolbar">
+      <button type="button" class="btn primary" id="print-checklist">Print household checklist</button>
+      <button type="button" class="btn" id="copy-summary">Copy plain-text summary</button>
+      <p id="copy-status" role="status"></p>
+    </div>
+    <article id="print-sheet" class="print-sheet" aria-labelledby="print-title"></article>
+  </section>
+</main>
+<div id="live-region" class="visually-hidden" aria-live="polite"></div>
+</body>
+</html>
