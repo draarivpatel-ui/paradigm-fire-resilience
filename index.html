@@ -4,6 +4,17 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="description" content="EmberReady is a synthetic home fire and wildfire readiness workbench with defensible-space scoring, accessible evacuation modeling and a printable checklist.">
+<meta property="og:title" content="EmberReady">
+<meta property="og:description" content="Synthetic home fire and wildfire readiness workbench with defensible-space scoring, accessible evacuation modeling and a printable checklist.">
+<meta property="og:url" content="https://aariv.xyz/paradigm-fire-resilience/">
+    <meta property="og:type" content="website">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:image:alt" content="EmberReady synthetic evacuation routes and home ignition zones preview">
+<meta property="og:image" content="https://aariv.xyz/paradigm-fire-resilience/docs/og-preview.png">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:image" content="https://aariv.xyz/paradigm-fire-resilience/docs/og-preview.png">
+    <meta name="twitter:image:alt" content="EmberReady synthetic evacuation routes and home ignition zones preview">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; base-uri 'none'; object-src 'none'; form-action 'none'">
 <title>EmberReady</title>
 <link rel="icon" href="./favicon.svg" type="image/svg+xml">
@@ -138,23 +149,30 @@
             <button type="button" class="btn subtle" id="reset-evac">Reset plan</button>
           </div>
         </div>
-        <p class="canvas-help" id="floorplan-help">Routes shown in blue are the best available modeled paths. Red exits are blocked. Select an occupant row to emphasize that route.</p>
+        <p class="canvas-help" id="floorplan-help">Routes shown in blue are the best available modeled paths. Orange shading is the simplified smoke plume, red dashed paths are smoke-blocked at the conservative screening threshold, and red exits are blocked.</p>
         <div class="canvas-frame"><canvas id="floorplan-canvas" aria-describedby="floorplan-help"></canvas></div>
         <div class="legend" aria-label="Floor plan legend">
           <span><i class="swatch route"></i>Best route</span>
           <span><i class="swatch exit"></i>Usable exit</span>
           <span><i class="swatch blocked"></i>Blocked exit</span>
+          <span><i class="swatch plume"></i>Smoke plume</span>
+          <span><i class="swatch corridor"></i>Smoke-blocked corridor</span>
           <span><i class="swatch occupant"></i>Occupant</span>
         </div>
       </section>
 
       <aside class="inspector" aria-labelledby="evac-controls-title">
         <h2 id="evac-controls-title">Scenario controls</h2>
+        <p class="control-note">These drift controls share the fire weather wind used by the yard model. Angles use 0 degrees east and 90 degrees south in plan coordinates.</p>
         <div class="stacked-form">
           <label for="fire-growth">Fire growth curve</label>
           <select id="fire-growth"></select>
           <label for="fire-origin">Fire origin room</label>
           <select id="fire-origin"></select>
+          <label for="smoke-wind-speed">Smoke drift wind speed <output id="smoke-wind-speed-out" for="smoke-wind-speed"></output></label>
+          <input id="smoke-wind-speed" type="range" min="0" max="40" step="1">
+          <label for="smoke-wind-direction">Smoke drift direction (degrees)</label>
+          <input id="smoke-wind-direction" type="number" min="0" max="359" step="1">
           <label for="smoke-level">Smoke obstruction</label>
           <select id="smoke-level"></select>
           <label for="alarm-coverage">Smoke alarm coverage</label>
@@ -197,6 +215,8 @@
       <section class="analysis-panel" aria-labelledby="evac-results-title">
         <h2 id="evac-results-title">Evacuation time estimate</h2>
         <div id="evac-summary"></div>
+        <h3>Room safety scores</h3>
+        <div id="room-safety" class="room-safety-grid"></div>
         <div id="evac-timeline" class="timeline"></div>
         <div id="evac-occupant-details" class="detail-list"></div>
       </section>

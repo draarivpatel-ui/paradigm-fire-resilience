@@ -1,5 +1,5 @@
 import { FIRE_GROWTH, FLOORPLAN_PRESETS, HAZARD_TYPES, MOBILITY_PROFILES, YARD_PRESETS } from './presets.js';
-import { clamp, formatSeconds, round } from './geometry.js';
+import { clamp, formatSeconds, normalizeDeg, round } from './geometry.js';
 import { cloneState, evaluateYard, MODEL_EQUATIONS } from './risk-model.js';
 import { evaluateYardActions, rankYardActions, YARD_ACTIONS } from './mitigations.js';
 import {
@@ -265,6 +265,12 @@ function updateHazardFromForm() {
 
 function renderScenarioControls() {
   const env = state.yard.environment;
+  state.evacScenario.windSpeedMph = env.windSpeedMph;
+  state.evacScenario.windTowardDeg = env.windTowardDeg;
+  $('#smoke-wind-speed').value = env.windSpeedMph;
+  $('#smoke-wind-speed').setAttribute('aria-valuetext', `${env.windSpeedMph} mph`);
+  $('#smoke-wind-speed-out').textContent = ` ${env.windSpeedMph} mph`;
+  $('#smoke-wind-direction').value = env.windTowardDeg;
   $('#wind-speed').value = env.windSpeedMph;
   $('#wind-speed-out').textContent = ` ${env.windSpeedMph} mph`;
   $('#wind-direction').value = env.windTowardDeg;
@@ -355,10 +361,13 @@ function attachYardEvents() {
     state.yard.environment.windSpeedMph = Number(event.target.value);
     renderScenarioControls();
     renderYard();
+    renderEvacuation();
   });
   $('#wind-direction').addEventListener('change', event => {
-    state.yard.environment.windTowardDeg = clamp(Number(event.target.value) || 0, 0, 359);
+    state.yard.environment.windTowardDeg = normalizeDeg(Number(event.target.value) || 0);
+    renderScenarioControls();
     renderYard();
+    renderEvacuation();
     renderImpactAndChecklist();
   });
   $('#slope-percent').addEventListener('input', event => {
@@ -387,6 +396,8 @@ function scenarioControlValues() {
     visualAlerts: $('#visual-alerts').checked,
     sprinklers: $('#sprinklers').checked,
     practiced: $('#practiced').checked,
+    windTowardDeg: state.yard.environment.windTowardDeg,
+    windSpeedMph: state.yard.environment.windSpeedMph,
   };
 }
 
@@ -529,8 +540,21 @@ function renderEvacSummary(evaluation) {
   const pill = node('span', { class: `status-pill ${marginClass}` }, `${formatSeconds(evaluation.marginS)} margin`);
   target.appendChild(pill);
   target.appendChild(node('p', {}, `${evaluation.evacuationBand}. Redundancy: ${evaluation.redundancyPercent}% of household members have at least two available modeled routes.`));
+  const plume = evaluation.plume;
+  target.appendChild(node('p', {}, `Fire origin ${plume.origin.roomLabel}. Wind drift ${round(plume.wind.speedMph, 0)} mph toward ${round(plume.wind.towardDeg, 0)} degrees. ${plume.summary.blockedRoutes} of ${plume.summary.totalRoutes} modeled corridors are smoke-blocked in the conservative plume screening.`));
   if (evaluation.limitingOccupant) {
     target.appendChild(node('p', {}, `Limiting case: ${evaluation.limitingOccupant.label}, ${evaluation.limitingOccupant.factor}.`));
+  }
+}
+
+function renderRoomSafety(evaluation) {
+  const target = $('#room-safety');
+  clear(target);
+  for (const room of evaluation.plume.rooms) {
+    const card = node('div', { class: `room-safety-card ${percentScoreClass(room.safetyScore)}` });
+    card.appendChild(node('strong', {}, `${room.label} ${round(room.safetyScore, 0)}/100`));
+    card.appendChild(node('span', {}, room.status));
+    target.appendChild(card);
   }
 }
 
@@ -562,7 +586,8 @@ function renderEvacDetails(evaluation) {
     const routeText = route
       ? `${route.exitLabel}, ${route.distanceFt} ft, clear width ${route.effectiveWidthIn} in${route.stairs ? ', includes stairs' : ''}`
       : 'No available modeled route';
-    card.appendChild(node('span', {}, `${routeText}. ${result.assistanceNote}.`));
+    const hazardText = route?.hazard ? ` Smoke exposure ${route.hazard.exposure}/100, ${route.hazard.status}.` : '';
+    card.appendChild(node('span', {}, `${routeText}.${hazardText} ${result.assistanceNote}.`));
     card.appendChild(node('span', {}, `Segments: start ${round(result.startS, 1)} s, assistance wait ${round(result.assistanceDelayS || 0, 1)} s, travel ${round(result.travelS || 0, 1)} s, queue ${round(result.queueS || 0, 1)} s.`));
     target.appendChild(card);
   }
@@ -575,6 +600,7 @@ function renderEvacuation() {
   renderExitTable();
   const evaluation = evaluateEvacuation(state.floorPlan, state.occupants, state.evacScenario);
   renderEvacSummary(evaluation);
+  renderRoomSafety(evaluation);
   renderTimeline(evaluation);
   renderEvacDetails(evaluation);
   renderFloorplan($('#floorplan-canvas'), state.floorPlan, state.occupants, evaluation, state.selectedOccupantId);
@@ -608,6 +634,20 @@ function attachEvacEvents() {
       renderImpactAndChecklist();
     });
   }
+  $('#smoke-wind-speed').addEventListener('input', event => {
+    state.yard.environment.windSpeedMph = Number(event.target.value);
+    renderScenarioControls();
+    renderYard();
+    renderEvacuation();
+  });
+  $('#smoke-wind-speed').addEventListener('change', renderImpactAndChecklist);
+  $('#smoke-wind-direction').addEventListener('change', event => {
+    state.yard.environment.windTowardDeg = normalizeDeg(Number(event.target.value) || 0);
+    renderScenarioControls();
+    renderYard();
+    renderEvacuation();
+    renderImpactAndChecklist();
+  });
   for (const selector of ['#interconnected', '#visual-alerts', '#sprinklers', '#practiced']) {
     $(selector).addEventListener('change', () => {
       renderEvacuation();
@@ -738,6 +778,8 @@ function renderAssumptions() {
     'Structure vulnerability is a weighted screening sum for vent protection, roof class, gutter litter and attached wood fencing.',
     'Evacuation time is detection plus perception plus response plus assistance plus travel plus shared-exit queueing.',
     'Smoke hazard time uses NIST t-squared fire growth coefficients and a simplified critical heat release rate scaled by compartment volume, ventilation and sprinklers. It is not a CFAST or CFD simulation.',
+    'Fire-origin smoke drift uses a deterministic directional plume in floor-plan coordinates. Wind speed lengthens the plume and wind direction rotates it. It is a screening proxy, not a CFD plume.',
+    'Room safety scores combine center and corner smoke exposure. Corridors reaching the conservative plume threshold are treated as unavailable so a lower-exposure alternate can be selected. Immediate egress from the fire-origin room remains available through the initial contiguous plume with a smoke penalty.',
     'Movement speeds are planning assumptions informed by published evacuation research. Real occupants may be faster or slower.',
     'Costs and minutes are rough consumer-level planning estimates. They do not include permits, labor market variation or accessibility retrofits requiring a professional.',
     'Impact estimates are counterfactual comparisons within the same synthetic scenario. They are not probabilities, avoided-loss claims or guarantees.',

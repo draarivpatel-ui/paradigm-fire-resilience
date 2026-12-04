@@ -1,4 +1,5 @@
 import { rectBounds } from './geometry.js';
+import { firePlumeIntensityAt, PLUME_BLOCK_THRESHOLD } from './evac-model.js';
 
 const MOBILITY_COLORS = {
   independent: '#9fc7d8',
@@ -40,6 +41,21 @@ export function renderFloorplan(canvas, plan, occupants, evaluation, selectedOcc
   ctx.fillStyle = '#14241f';
   ctx.fillRect(0, 0, width, height);
 
+  if (evaluation?.plume) {
+    const cellFt = 1.5;
+    const cellPx = Math.max(2, cellFt * scale);
+    for (let x = cellFt / 2; x <= maxX; x += cellFt) {
+      for (let y = cellFt / 2; y <= maxY; y += cellFt) {
+        const intensity = firePlumeIntensityAt(evaluation.plume, { x, y });
+        if (intensity < 0.055) continue;
+        const p = map({ x, y });
+        const alpha = Math.min(0.34, 0.045 + intensity * 0.3);
+        ctx.fillStyle = intensity >= PLUME_BLOCK_THRESHOLD ? `rgba(156,47,36,${alpha})` : `rgba(173,66,23,${alpha})`;
+        ctx.fillRect(p.x - cellPx / 2, p.y - cellPx / 2, cellPx + 0.6, cellPx + 0.6);
+      }
+    }
+  }
+
   ctx.strokeStyle = 'rgba(246,241,230,0.075)';
   ctx.lineWidth = 1;
   for (let x = 0; x <= maxX; x += 5) {
@@ -53,6 +69,29 @@ export function renderFloorplan(canvas, plan, occupants, evaluation, selectedOcc
     ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
   }
 
+  const drawRoutePath = route => {
+    ctx.beginPath();
+    route.path.forEach((point, index) => {
+      const p = map({ x: point[0], y: point[1] });
+      if (index === 0) ctx.moveTo(p.x, p.y);
+      else ctx.lineTo(p.x, p.y);
+    });
+    ctx.stroke();
+  };
+
+  const blockedRouteKeys = new Set((evaluation?.plume?.routes || [])
+    .filter(route => route.blocked)
+    .map(route => `${route.room}:${route.exit}`));
+  if (blockedRouteKeys.size) {
+    ctx.strokeStyle = 'rgba(156,47,36,0.62)';
+    ctx.lineWidth = 1.7;
+    ctx.setLineDash([4, 4]);
+    for (const route of plan.routes) {
+      if (blockedRouteKeys.has(`${route.room}:${route.exit}`)) drawRoutePath(route);
+    }
+    ctx.setLineDash([]);
+  }
+
   const seenRoutes = new Map();
   for (const result of evaluation?.occupants || []) {
     const selected = result.routeInfo?.selected;
@@ -63,13 +102,7 @@ export function renderFloorplan(canvas, plan, occupants, evaluation, selectedOcc
     ctx.strokeStyle = Number.isFinite(result.totalS) ? 'rgba(117,178,205,0.78)' : 'rgba(199,85,34,0.82)';
     ctx.lineWidth = result.occupantId === selectedOccupantId ? 4 : 2.1;
     ctx.setLineDash(result.occupantId === selectedOccupantId ? [] : [7, 5]);
-    ctx.beginPath();
-    selected.path.forEach((point, index) => {
-      const p = map({ x: point[0], y: point[1] });
-      if (index === 0) ctx.moveTo(p.x, p.y);
-      else ctx.lineTo(p.x, p.y);
-    });
-    ctx.stroke();
+    drawRoutePath(selected);
     ctx.setLineDash([]);
   }
 
@@ -79,7 +112,12 @@ export function renderFloorplan(canvas, plan, occupants, evaluation, selectedOcc
     const w = room.w * scale;
     const d = room.d * scale;
     const isFire = evaluation?.scenario?.fireOrigin === room.id;
-    ctx.fillStyle = isFire ? 'rgba(156,47,36,0.54)' : 'rgba(232,223,207,0.12)';
+    const roomHazard = evaluation?.plume?.rooms.find(item => item.id === room.id);
+    ctx.fillStyle = isFire
+      ? 'rgba(156,47,36,0.54)'
+      : roomHazard && roomHazard.status !== 'lower exposure'
+        ? `rgba(173,66,23,${0.12 + roomHazard.exposure * 0.24})`
+        : 'rgba(232,223,207,0.12)';
     ctx.strokeStyle = isFire ? '#e98f69' : 'rgba(246,241,230,0.45)';
     ctx.lineWidth = isFire ? 2 : 1.2;
     ctx.beginPath();
@@ -91,6 +129,11 @@ export function renderFloorplan(canvas, plan, occupants, evaluation, selectedOcc
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillText(room.label, tl.x + w / 2, tl.y + d / 2);
+    if (roomHazard) {
+      ctx.fillStyle = isFire ? '#ffd6bd' : 'rgba(246,241,230,0.74)';
+      ctx.font = '700 8px system-ui, sans-serif';
+      ctx.fillText(`${Math.round(roomHazard.safetyScore)}/100`, tl.x + w / 2, Math.min(tl.y + d - 6, tl.y + d / 2 + 11));
+    }
   }
 
   const scenarioExits = evaluation?.scenario?.exits || {};

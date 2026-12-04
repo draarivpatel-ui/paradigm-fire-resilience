@@ -321,7 +321,8 @@ main {
   padding: 0.4rem 0.55rem;
 }
 
-.canvas-help {
+.canvas-help,
+.control-note {
   margin: 0 0 0.55rem;
   color: var(--muted);
   font-size: 0.82rem;
@@ -379,6 +380,8 @@ main {
 .swatch.exit { background: #39788d; }
 .swatch.blocked { background: #e05a3a; }
 .swatch.occupant { background: #d7a33a; }
+.swatch.plume { background: linear-gradient(135deg, #9c2f24, #ad4217); }
+.swatch.corridor { background: #9c2f24; }
 
 .inspector {
   padding: 0.95rem;
@@ -763,6 +766,47 @@ tbody tr:hover {
   background: var(--ember-dark);
 }
 
+
+.analysis-panel h3 {
+  margin: 0.8rem 0 0.4rem;
+  font-size: 0.9rem;
+  line-height: 1.2;
+}
+
+.room-safety-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(118px, 1fr));
+  gap: 0.45rem;
+  margin-bottom: 0.75rem;
+}
+
+.room-safety-card {
+  border: 1px solid rgba(57, 120, 141, 0.28);
+  border-radius: 8px;
+  padding: 0.45rem 0.5rem;
+  background: rgba(57, 120, 141, 0.06);
+}
+
+.room-safety-card strong {
+  display: block;
+  font-size: 0.82rem;
+}
+
+.room-safety-card span {
+  color: var(--muted);
+  font-size: 0.74rem;
+}
+
+.room-safety-card.mid {
+  border-color: rgba(173, 104, 23, 0.42);
+  background: rgba(215, 163, 58, 0.13);
+}
+
+.room-safety-card.low {
+  border-color: rgba(156, 47, 36, 0.44);
+  background: rgba(156, 47, 36, 0.1);
+}
+
 .detail-list {
   display: grid;
   gap: 0.5rem;
@@ -780,6 +824,7 @@ tbody tr:hover {
 }
 
 .detail-card span {
+  display: block;
   color: var(--muted);
   font-size: 0.78rem;
 }

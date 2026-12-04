@@ -26,7 +26,22 @@ test('content security policy forbids network dependencies and inline scripts', 
   assert.match(html, /connect-src 'none'/);
   assert.match(html, /script-src 'self'/);
   assert.doesNotMatch(html, /onclick=|oninput=|onchange=/);
-  assert.doesNotMatch(html, /https?:\/\//);
+  assert.doesNotMatch(html, /(?:src|href|srcset|action)\s*=\s*["']https?:\/\//);
+});
+
+test('social preview metadata points to the committed 1200 by 630 RGB PNG', () => {
+  assert.match(html, /<meta property="og:title" content="EmberReady">/);
+  assert.match(html, /<meta property="og:description" content="[^"]+">/);
+  assert.match(html, /<meta property="og:url" content="https:\/\/aariv\.xyz\/paradigm-fire-resilience\/">/);
+  assert.match(html, /<meta property="og:image" content="https:\/\/aariv\.xyz\/paradigm-fire-resilience\/docs\/og-preview\.png">/);
+  assert.match(html, /<meta name="twitter:card" content="summary_large_image">/);
+  assert.match(html, /<meta name="twitter:image" content="https:\/\/aariv\.xyz\/paradigm-fire-resilience\/docs\/og-preview\.png">/);
+  const png = readFileSync(join(root, 'docs/og-preview.png'));
+  assert.deepEqual([...png.subarray(0, 8)], [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]);
+  assert.equal(png.readUInt32BE(16), 1200);
+  assert.equal(png.readUInt32BE(20), 630);
+  assert.equal(png[24], 8);
+  assert.equal(png[25], 2);
 });
 
 test('print stylesheet isolates the checklist and suppresses the app chrome', () => {

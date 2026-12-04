@@ -124,6 +124,35 @@ async function main() {
     });
     assert.ok(colors > 8, `only ${colors} colors`);
   });
+  await expect('fire origin control changes plume exposure display', async () => {
+    const beforeSummary = await page.locator('#evac-summary').innerText();
+    const beforeSafety = await page.locator('#room-safety').innerText();
+    await page.locator('#fire-origin').selectOption('bedroomA');
+    const afterSummary = await page.locator('#evac-summary').innerText();
+    const afterSafety = await page.locator('#room-safety').innerText();
+    assert.notEqual(afterSummary, beforeSummary);
+    assert.notEqual(afterSafety, beforeSafety);
+    assert.match(afterSummary, /Fire origin Bedroom A/);
+    assert.match(afterSafety, /Bedroom A 0\/100/);
+    await page.locator('#fire-origin').selectOption('kitchen');
+  });
+  await expect('smoke drift wind controls recompute corridor screening', async () => {
+    const initialDirection = await page.locator('#smoke-wind-direction').inputValue();
+    const beforeSummary = await page.locator('#evac-summary').innerText();
+    const beforeSafety = await page.locator('#room-safety').innerText();
+    await page.locator('#smoke-wind-direction').fill('270');
+    await page.locator('#smoke-wind-direction').dispatchEvent('change');
+    const afterSummary = await page.locator('#evac-summary').innerText();
+    const afterSafety = await page.locator('#room-safety').innerText();
+    assert.match(afterSummary, /toward 270 degrees/);
+    assert.notEqual(afterSafety, beforeSafety);
+    assert.notEqual(afterSummary, beforeSummary);
+    await page.locator('#smoke-wind-speed').evaluate(el => { el.value = '27'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
+    assert.match(await page.locator('#smoke-wind-speed-out').innerText(), /27 mph/);
+    assert.equal(await page.locator('#smoke-wind-speed').inputValue(), '27');
+    await page.locator('#smoke-wind-direction').fill(initialDirection);
+    await page.locator('#smoke-wind-direction').dispatchEvent('change');
+  });
   await expect('visual alert devices improve the modeled hard of hearing case', async () => {
     const before = await page.locator('#evac-summary').innerText();
     await page.locator('#visual-alerts').check();

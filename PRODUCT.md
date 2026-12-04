@@ -17,6 +17,7 @@ A student, family member, caregiver or educator opening a single offline-capable
 - Ignition scoring is deterministic and explainable. It separates fuel exposure, clearance compliance, structural vulnerability and environmental amplification.
 - Mitigation comparisons are counterfactual estimates. They are never presented as guaranteed survival, savings or code compliance.
 - Evacuation estimates use authored route distances, mobility speeds, alarm notification, assistance dependencies, exit width, smoke obstruction and t-squared fire growth. Each result names its limiting factor.
+- The fire-origin room and fire-weather wind drive a deterministic directional smoke-plume proxy. It scores room exposure, marks corridors above the conservative screening threshold as unavailable, slows movement on smoke-impaired paths and can change the recommended exit. A route that starts in the fire-origin room can pass through the initial contiguous plume as immediate egress with a smoke penalty rather than being treated as already blocked. Route ranking includes both smoke exposure and the authored congestion factor because both change modeled travel time.
 - A household member needing assistance cannot exit before the assigned helper reaches them in the model.
 - Print output is a practical household checklist, one or two pages, with blanks for real household choices. The app never fills those blanks with personal data.
 - State can be copied as a local JSON export. No automatic persistence is required.
