@@ -95,8 +95,8 @@ test('assigned helper travel is measured between room centers', () => {
   const scenario = defaultEvacScenario();
   const evaluation = evaluateEvacuation(plan, occupants, scenario);
   const dependent = evaluation.occupants.find(result => result.occupantId === 'dependent');
-  const livingCenter = { x: 24, y: 13 };
-  const bedroomCenter = { x: 9, y: 8 };
+  const livingCenter = { x: 31.5, y: 20 };
+  const bedroomCenter = { x: 15, y: 13 };
   const pathFt = Math.hypot(livingCenter.x - bedroomCenter.x, livingCenter.y - bedroomCenter.y) * 1.28 + 4;
   const expectedDelayS = (pathFt * 0.3048) / 1.2;
   assert.ok(Math.abs(dependent.assistanceDelayS - expectedDelayS) < 0.11, `expected ${expectedDelayS}, got ${dependent.assistanceDelayS}`);
@@ -213,7 +213,7 @@ test('an occupant in the fire-origin room keeps an immediate egress path with a 
     fireOrigin: 'kitchen',
     windTowardDeg: 90,
     windSpeedMph: 0,
-    smoking: true,
+    smokeLevel: 'heavy',
     ventilation: 'low',
   });
   const result = evaluateEvacuation(plan, occupants, scenario);

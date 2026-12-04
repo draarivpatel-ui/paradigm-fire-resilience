@@ -152,6 +152,7 @@ async function main() {
     assert.equal(await page.locator('#smoke-wind-speed').inputValue(), '27');
     await page.locator('#smoke-wind-direction').fill(initialDirection);
     await page.locator('#smoke-wind-direction').dispatchEvent('change');
+    await page.locator('#smoke-wind-speed').evaluate(el => { el.value = '18'; el.dispatchEvent(new Event('input', { bubbles: true })); el.dispatchEvent(new Event('change', { bubbles: true })); });
   });
   await expect('visual alert devices improve the modeled hard of hearing case', async () => {
     const before = await page.locator('#evac-summary').innerText();
