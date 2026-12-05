@@ -26,7 +26,9 @@ test('content security policy forbids network dependencies and inline scripts', 
   assert.match(html, /connect-src 'none'/);
   assert.match(html, /script-src 'self'/);
   assert.doesNotMatch(html, /onclick=|oninput=|onchange=/);
-  assert.doesNotMatch(html, /(?:src|href|srcset|action)\s*=\s*["']https?:\/\//);
+  const canonicalLink = '<link rel="canonical" href="https://aariv.xyz/paradigm-fire-resilience/" />';
+  assert.ok(html.includes(canonicalLink));
+  assert.doesNotMatch(html.replace(canonicalLink, ''), /(?:src|href|srcset|action)\s*=\s*["']https?:\/\//);
 });
 
 test('social preview metadata points to the committed 1200 by 630 RGB PNG', () => {
